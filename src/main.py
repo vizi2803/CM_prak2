@@ -2,43 +2,45 @@ import argparse
 import sys
 
 from src.config import ConfigError, load_config
+from src.fetcher import FetchError, get_direct_dependencies
 
-DEFAULT_CONFIG_PATH = "config.csv"
-EXIT_SUCCESS = 0
-EXIT_FAILURE = 1
 
 def parse_args(argv=None):
     """Разбирает аргументы командной строки."""
     parser = argparse.ArgumentParser(
-        description="Визуализатор графа зависимостей пакетов Cargo."
+        description="Инструмент анализа зависимостей пакетов Rust (Cargo)."
     )
     parser.add_argument(
         "-c",
         "--config",
-        default=DEFAULT_CONFIG_PATH,
+        default="config.csv",
         help="Путь к CSV-файлу конфигурации (по умолчанию: config.csv)",
     )
     return parser.parse_args(argv)
 
-def print_config(config):
-    """Выводит параметры конфигурации в формате ключ: значение."""
-    for key, value in config.items():
-        print(f"{key}: {value}")
+
+def print_direct_dependencies(package_name, dependencies):
+    """Выводит список прямых зависимостей пакета на экран."""
+    if not dependencies:
+        print(f"Прямые зависимости для '{package_name}' отсутствуют.")
+        return
+    print(f"Прямые зависимости пакета '{package_name}':")
+    for dep in dependencies:
+        print(f"- {dep}")
+
 
 def main(argv=None):
-    """Основная функция запуска приложения."""
     args = parse_args(argv)
     try:
         config = load_config(args.config)
-    except ConfigError as err:
-        print(f"Ошибка конфигурации: {err}", file=sys.stderr)
-        return EXIT_FAILURE
-    except OSError as err:
-        print(f"Ошибка чтения файла: {err}", file=sys.stderr)
-        return EXIT_FAILURE
+        dependencies = get_direct_dependencies(config)
+    except (ConfigError, FetchError, OSError) as err:
+        print(f"Ошибка: {err}", file=sys.stderr)
+        return 1
 
-    print_config(config)
-    return EXIT_SUCCESS
+    print_direct_dependencies(config["package_name"], dependencies)
+    return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
