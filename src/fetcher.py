@@ -111,3 +111,23 @@ def get_direct_dependencies(config):
             )
         return graph[package_name]
     return fetch_remote_dependencies(repo_source, package_name)
+
+def create_dependency_resolver(config):
+    """Возвращает функцию получения прямых зависимостей для любого пакета."""
+    repo_source = config["repository_url"]
+    if config["test_mode"]:
+        test_graph = parse_test_file(repo_source)
+
+        def resolve_local(pkg_name):
+            if pkg_name not in test_graph:
+                raise FetchError(
+                    f"Пакет '{pkg_name}' не найден в тестовом файле."
+                )
+            return test_graph[pkg_name]
+
+        return resolve_local
+
+    def resolve_remote(pkg_name):
+        return fetch_remote_dependencies(repo_source, pkg_name)
+
+    return resolve_remote
